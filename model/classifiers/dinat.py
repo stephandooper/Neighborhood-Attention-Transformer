@@ -5,9 +5,9 @@ https://arxiv.org/abs/2209.15001
 This source code is licensed under the license found in the
 LICENSE file in the root directory of this source tree.
 """
-import torch
 from timm.models.registry import register_model
-from nat import NAT
+from model.core import load_pretrained
+from model.nat import DiNAT
 
 model_urls = {
     # ImageNet-1K
@@ -24,15 +24,6 @@ model_urls = {
     # 11x11 contains the same weights as the original, except for RPB which is interpolated using a bicubic interpolation.
     # Swin uses the same interpolation when changing window sizes.
 }
-
-
-class DiNAT(NAT):
-    """
-    DiNAT is NAT with dilations.
-    It's that simple!
-    """
-
-    pass
 
 
 @register_model
@@ -52,11 +43,7 @@ def dinat_mini(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_mini_1k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_mini_1k")
 
 
 @register_model
@@ -76,11 +63,7 @@ def dinat_tiny(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_tiny_1k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_tiny_1k")
 
 
 @register_model
@@ -100,11 +83,7 @@ def dinat_small(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_small_1k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_small_1k")
 
 
 @register_model
@@ -125,11 +104,7 @@ def dinat_base(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_base_1k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_base_1k")
 
 
 @register_model
@@ -149,11 +124,7 @@ def dinat_large(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_large_1k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_large_1k")
 
 
 @register_model
@@ -173,11 +144,7 @@ def dinat_large_384(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_large_1k_384"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_large_1k_384")
 
 
 @register_model
@@ -197,11 +164,7 @@ def dinat_large_384_11x11(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_large_1k_384_11x11"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_large_1k_384_11x11")
 
 
 @register_model
@@ -221,11 +184,7 @@ def dinat_large_21k(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_large_21k"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_large_21k")
 
 
 @register_model
@@ -245,8 +204,4 @@ def dinat_large_21k_11x11(pretrained=False, **kwargs):
         ],
         **kwargs
     )
-    if pretrained:
-        url = model_urls["dinat_large_21k_11x11"]
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint)
-    return model
+    return load_pretrained(model, pretrained, model_urls, "dinat_large_21k_11x11")

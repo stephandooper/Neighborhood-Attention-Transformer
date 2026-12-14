@@ -11,7 +11,8 @@ import torch
 import torch.nn as nn
 from timm.models.layers import trunc_normal_, DropPath
 from timm.models.registry import register_model
-from dinats import NATransformerLayer, PatchEmbed, Mlp
+from model.core import Mlp
+from model.dinats import NATransformerLayer, PatchEmbed
 
 
 model_urls = {

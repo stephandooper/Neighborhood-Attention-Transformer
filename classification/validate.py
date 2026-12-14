@@ -23,10 +23,7 @@ from timm.models import create_model, apply_test_time_pool, load_checkpoint, is_
 from timm.data import create_dataset, create_loader, resolve_data_config, RealLabelsImagenet
 from timm.utils import accuracy, AverageMeter, natural_key, setup_default_logging, set_jit_legacy
 
-from nat import *
-from dinat import *
-from dinats import *
-from isotropic import *
+import model.classifiers  # Register models with timm.
 from extras import get_gflops, get_mparams
 
 has_apex = False

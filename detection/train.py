@@ -20,10 +20,6 @@ from mmdet.datasets import build_dataset
 from mmdet.models import build_detector
 from mmdet.utils import collect_env, get_root_logger
 
-from nat import *
-from dinat import *
-from dinats import *
-
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Train a detector')
@@ -166,6 +162,7 @@ def main():
         cfg.model,
         train_cfg=cfg.get('train_cfg'),
         test_cfg=cfg.get('test_cfg'))
+    model.backbone.init_weights()
 
     datasets = [build_dataset(cfg.data.train)]
     if len(cfg.workflow) == 2:

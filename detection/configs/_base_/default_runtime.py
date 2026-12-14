@@ -1,5 +1,8 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 
+custom_imports = dict(
+    imports=['model.openmmlab.detection'], allow_failed_imports=False)
+
 checkpoint_config = dict(interval=1)
 # yapf:disable
 log_config = dict(

@@ -12,7 +12,9 @@ model = dict(
         drop_path_rate=0.5,
         kernel_size=7,
         layer_scale=1e-5,
-        pretrained='https://shi-labs.com/projects/nat/checkpoints/CLS/nat_base.pth',
+        init_cfg=dict(
+            type='Pretrained',
+            checkpoint='https://shi-labs.com/projects/nat/checkpoints/CLS/nat_base.pth'),
     ),
     decode_head=dict(
         in_channels=[128, 256, 512, 1024],

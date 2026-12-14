@@ -1,5 +1,8 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 
+custom_imports = dict(
+    imports=['model.openmmlab.segmentation'], allow_failed_imports=False)
+
 # yapf:disable
 log_config = dict(
     interval=50,

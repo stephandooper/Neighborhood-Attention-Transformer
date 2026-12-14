@@ -115,3 +115,12 @@ Note that the edges are special (edge) cases.
 	primaryclass = {cs.CV}
 }
 ```
+
+### Shared model package
+
+After installing the dependencies for your task, install the shared model package
+from the repository root in the same environment:
+
+```bash
+pip install -e .
+```

@@ -6,9 +6,6 @@ import torch
 from mmcv import Config, DictAction
 
 from mmdet.models import build_detector
-from nat import *
-from dinat import *
-from dinats import *
 from extras import get_gflops, get_mparams
 
 

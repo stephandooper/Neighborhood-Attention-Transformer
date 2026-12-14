@@ -16,7 +16,7 @@ from torchvision import transforms as T
 from torchvision.transforms.functional import to_pil_image
 from PIL import Image
 import random
-from classification.nat import *
+import model.classifiers  # Register models with timm.
 
 from timm.models import create_model, load_checkpoint
 from timm.data.constants import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD

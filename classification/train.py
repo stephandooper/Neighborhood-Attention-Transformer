@@ -42,10 +42,7 @@ from timm.optim import create_optimizer_v2, optimizer_kwargs
 from timm.scheduler import *
 from timm.utils import ApexScaler, NativeScaler
 
-from nat import *
-from dinat import *
-from dinats import *
-from isotropic import *
+import model.classifiers  # Register models with timm.
 from extras import get_gflops, get_mparams
 
 import yaml

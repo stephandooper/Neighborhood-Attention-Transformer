@@ -31,6 +31,23 @@ timm==0.5.0
 fvcore==0.1.5.post20220305
 ```
 
+After installing the dependencies, run `pip install -e .` from the repository
+root in the same environment to install the shared model package.
+
+## Training and checkpoints
+
+The model pages below list the training commands and configs used for ADE20K.
+Run those commands from `segmentation/`.
+
+The training configs set `model.backbone.init_cfg.checkpoint` to an ImageNet
+classification checkpoint. MMCV loads matching weights
+into the backbone, and the segmentor initializes its own decode heads. To use
+a local classification checkpoint, pass
+`--cfg-options model.backbone.init_cfg.checkpoint=/path/to/imagenet-checkpoint.pth`
+to the training command. Use `--resume-from` with a segmentation training
+checkpoint to resume training, or pass a trained segmentation checkpoint to
+`dist_test.sh` for evaluation.
+
 ## Models
 
 * [Neighborhood Attention Transformer (NAT)](NAT.md)

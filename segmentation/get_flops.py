@@ -1,15 +1,11 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 import argparse
 
+import torch
 from mmcv import Config
-
-
-from nat import *
-from dinat import *
-from dinats import *
-from extras import get_gflops, get_mparams
-
 from mmseg.models import build_segmentor
+
+from extras import get_gflops, get_mparams
 
 
 def parse_args():
