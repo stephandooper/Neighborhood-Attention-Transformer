@@ -13,10 +13,11 @@ class NATransformerLayer(NATLayer):
     def __init__(self, dim, num_heads, kernel_size=7, dilation=1, mlp_ratio=4.0,
                  qkv_bias=True, qk_scale=None, drop=0.0, attn_drop=0.0,
                  drop_path=0.0, act_layer=nn.GELU, norm_layer=nn.LayerNorm,
-                 **kwargs):
+                 pos_encoding="rpb", attention_backend="flex", **kwargs):
         super().__init__(dim, num_heads, kernel_size, dilation, mlp_ratio,
                          qkv_bias, qk_scale, drop, attn_drop, drop_path,
-                         act_layer, norm_layer)
+                         act_layer, norm_layer, pos_encoding=pos_encoding,
+                         attention_backend=attention_backend)
 
 
 class PatchMerging(nn.Module):
@@ -75,6 +76,8 @@ class BasicLayer(Stage):
         drop_path=0.0,
         norm_layer=nn.LayerNorm,
         downsample=None,
+        pos_encoding="rpb",
+        attention_backend="flex",
     ):
 
         super().__init__()
@@ -84,7 +87,8 @@ class BasicLayer(Stage):
         self.blocks = make_blocks(NATransformerLayer, dim, depth, num_heads,
                                   kernel_size, dilations, mlp_ratio, qkv_bias,
                                   qk_scale, drop, attn_drop, drop_path,
-                                  norm_layer, 1)
+                                  norm_layer, 1, pos_encoding=pos_encoding,
+                                  attention_backend=attention_backend)
 
         # patch merging layer
         if downsample is not None:
@@ -151,6 +155,8 @@ class DiNAT_s(ClassifierMixin, nn.Module):
         drop_path_rate=0.2,
         norm_layer=nn.LayerNorm,
         patch_norm=True,
+        pos_encoding="rpb",
+        attention_backend="flex",
         **kwargs
     ):
         super().__init__()
@@ -161,6 +167,7 @@ class DiNAT_s(ClassifierMixin, nn.Module):
         self.patch_norm = patch_norm
         self.num_features = int(embed_dim * 2 ** (self.num_layers - 1))
         self.mlp_ratio = mlp_ratio
+        self.pos_encoding = pos_encoding
 
         # split image into non-overlapping patches
         self.patch_embed = PatchEmbed(
@@ -175,7 +182,8 @@ class DiNAT_s(ClassifierMixin, nn.Module):
         self.layers = build_stages(
             BasicLayer, embed_dim, depths, num_heads, kernel_size, dilations,
             mlp_ratio, qkv_bias, qk_scale, drop_rate, attn_drop_rate,
-            drop_path_rate, norm_layer, PatchMerging)
+            drop_path_rate, norm_layer, PatchMerging,
+            pos_encoding=pos_encoding, attention_backend=attention_backend)
         self._init_classifier(norm_layer, num_classes)
 
     def forward_features(self, x):

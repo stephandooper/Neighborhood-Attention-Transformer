@@ -55,6 +55,8 @@ class NAT(nn.Module):
         norm_layer=nn.LayerNorm,
         frozen_stages=-1,
         layer_scale=None,
+        pos_encoding="rpb",
+        attention_backend="flex",
         **kwargs,
     ):
         super().__init__()
@@ -72,7 +74,8 @@ class NAT(nn.Module):
         self.levels = build_stages(
             NATBlock, embed_dim, depths, num_heads, kernel_size, dilations,
             mlp_ratio, qkv_bias, qk_scale, drop_rate, attn_drop_rate,
-            drop_path_rate, norm_layer, True, layer_scale=layer_scale)
+            drop_path_rate, norm_layer, True, layer_scale=layer_scale,
+            pos_encoding=pos_encoding, attention_backend=attention_backend)
         self.out_indices = out_indices
         register_output_norms(self, norm_layer)
 
@@ -137,6 +140,8 @@ class DiNAT_s(nn.Module):
         patch_norm=True,
         out_indices=(0, 1, 2, 3),
         frozen_stages=-1,
+        pos_encoding="rpb",
+        attention_backend="flex",
     ):
         super().__init__()
 
@@ -160,7 +165,8 @@ class DiNAT_s(nn.Module):
         self.layers = build_stages(
             BasicLayer, embed_dim, depths, num_heads, kernel_size, dilations,
             mlp_ratio, qkv_bias, qk_scale, drop_rate, attn_drop_rate,
-            drop_path_rate, norm_layer, PatchMerging)
+            drop_path_rate, norm_layer, PatchMerging,
+            pos_encoding=pos_encoding, attention_backend=attention_backend)
         self.num_features = [int(embed_dim * 2**i) for i in range(self.num_layers)]
         register_output_norms(self, norm_layer)
 

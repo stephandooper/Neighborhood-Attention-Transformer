@@ -69,6 +69,8 @@ class NATBlock(Stage):
         drop_path=0.0,
         norm_layer=nn.LayerNorm,
         layer_scale=None,
+        pos_encoding="rpb",
+        attention_backend="flex",
     ):
         super().__init__()
         self.dim = dim
@@ -77,7 +79,8 @@ class NATBlock(Stage):
         self.blocks = make_blocks(NATLayer, dim, depth, num_heads, kernel_size,
                                   dilations, mlp_ratio, qkv_bias, qk_scale, drop,
                                   attn_drop, drop_path, norm_layer, None,
-                                  layer_scale=layer_scale)
+                                  layer_scale=layer_scale, pos_encoding=pos_encoding,
+                                  attention_backend=attention_backend)
 
         self.downsample = (
             None if not downsample else ConvDownsampler(dim=dim, norm_layer=norm_layer)
@@ -108,6 +111,8 @@ class NAT(ClassifierMixin, nn.Module):
         attn_drop_rate=0.0,
         norm_layer=nn.LayerNorm,
         layer_scale=None,
+        pos_encoding="rpb",
+        attention_backend="flex",
         **kwargs
     ):
         super().__init__()
@@ -117,6 +122,7 @@ class NAT(ClassifierMixin, nn.Module):
         self.embed_dim = embed_dim
         self.num_features = int(embed_dim * 2 ** (self.num_levels - 1))
         self.mlp_ratio = mlp_ratio
+        self.pos_encoding = pos_encoding
 
         self.patch_embed = ConvTokenizer(
             in_chans=in_chans, embed_dim=embed_dim, norm_layer=norm_layer
@@ -127,7 +133,8 @@ class NAT(ClassifierMixin, nn.Module):
         self.levels = build_stages(
             NATBlock, embed_dim, depths, num_heads, kernel_size, dilations,
             mlp_ratio, qkv_bias, qk_scale, drop_rate, attn_drop_rate,
-            drop_path_rate, norm_layer, True, layer_scale=layer_scale)
+            drop_path_rate, norm_layer, True, layer_scale=layer_scale,
+            pos_encoding=pos_encoding, attention_backend=attention_backend)
         self._init_classifier(norm_layer, num_classes)
 
     def forward_features(self, x):
