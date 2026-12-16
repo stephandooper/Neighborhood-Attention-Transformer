@@ -6,7 +6,7 @@ https://arxiv.org/abs/2204.07143
 This source code is licensed under the license found in the
 LICENSE file in the root directory of this source tree.
 """
-from timm.models.registry import register_model
+from timm.models import register_model
 from model.core import load_pretrained
 from model.nat import NAT
 

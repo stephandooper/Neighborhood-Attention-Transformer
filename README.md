@@ -116,6 +116,27 @@ Note that the edges are special (edge) cases.
 }
 ```
 
+### CUDA environment with uv
+
+For the RoPE gradient check and NAT benchmarks, use [uv](https://docs.astral.sh/uv/)
+on x86-64 Linux or WSL2. Use an NVIDIA driver that supports CUDA 13.0 or later
+(check with `nvidia-smi`). In WSL2, the NVIDIA driver is installed on the Windows
+host. The CUDA runtime comes from the Python wheels. The first run of compiled
+FlexAttention also needs a host C/C++ toolchain (`build-essential` on Ubuntu).
+
+Run from the repository root:
+
+```bash
+uv sync --locked --no-build
+source .venv/bin/activate
+python -m scripts.compare_rope_grads
+```
+
+The lock uses Python 3.14.10 via `.python-version`, PyTorch 2.13.0 and
+torchvision 0.28.0 built for CUDA 13.0, NATTEN 0.21.7 for that same PyTorch/CUDA
+combination, and timm 1.0.32. Run `python -m scripts.benchmark_nat --help` for
+the benchmark options.
+
 ### Shared model package
 
 After installing the dependencies for your task, install the shared model package

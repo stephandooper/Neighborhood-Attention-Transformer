@@ -7,7 +7,7 @@ DiNAT_s -- our alternative model.
 This source code is licensed under the license found in the
 LICENSE file in the root directory of this source tree.
 """
-from timm.models.registry import register_model
+from timm.models import register_model
 from model.core import load_pretrained
 from model.dinats import DiNAT_s
 

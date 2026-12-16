@@ -6,7 +6,7 @@ in the root directory of this source tree.
 import torch
 import torch.nn as nn
 from torch.nn.functional import pad
-from timm.models.layers import to_2tuple
+from timm.layers import to_2tuple
 from .core import NATLayer, make_blocks, Stage, build_stages, ClassifierMixin
 
 class NATransformerLayer(NATLayer):

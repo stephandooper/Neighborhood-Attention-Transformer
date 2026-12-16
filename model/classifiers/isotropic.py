@@ -9,8 +9,8 @@ LICENSE file in the root directory of this source tree.
 """
 import torch
 import torch.nn as nn
-from timm.models.layers import trunc_normal_, DropPath
-from timm.models.registry import register_model
+from timm.layers import trunc_normal_, DropPath
+from timm.models import register_model
 from model.core import Mlp
 from model.dinats import NATransformerLayer, PatchEmbed
 

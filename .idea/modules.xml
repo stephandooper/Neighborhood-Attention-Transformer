@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Neighborhood-Attention-Transformer.iml" filepath="$PROJECT_DIR$/.idea/Neighborhood-Attention-Transformer.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/neighborhood-attention-transformer.iml" filepath="$PROJECT_DIR$/.idea/neighborhood-attention-transformer.iml" />
     </modules>
   </component>
 </project>
