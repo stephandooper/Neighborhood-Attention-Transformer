@@ -109,7 +109,7 @@ class NeighborhoodAttention(nn.Module):
         return self.proj_drop(self.proj(x[:, :height, :width]))
 
     def _forward_flex(self, q, k, v, height, width, dilation):
-        block_mask = _build_block_mask(height, width, self.kernel_size, dilation, q.device)
+        block_mask = _get_block_mask(height, width, self.kernel_size, dilation, q.device)
         score_mod = None
         if self.rpb is not None:
             score_mod = _make_rpb_score_mod(self.rpb, width, self.kernel_size, dilation)
@@ -167,6 +167,11 @@ def _build_block_mask(height, width, kernel_size, dilation, device):
     # as well so PyTorch can fuse mask evaluation with block reduction.
     build_mask = _compiled_create_block_mask if device.type == "cuda" else create_block_mask
     return build_mask(mask_mod, None, None, tokens, tokens, device=device)
+
+
+@torch.compiler.disable(recursive=False)
+def _get_block_mask(height, width, kernel_size, dilation, device):
+    return _build_block_mask(height, width, kernel_size, dilation, device)
 
 
 def _make_rpb_score_mod(rpb, width, kernel_size, dilation):
