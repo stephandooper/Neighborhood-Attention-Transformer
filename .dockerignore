@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!.dockerignore
+!.python-version
+!pyproject.toml
+!uv.lock
+!LICENSE
+!model/
+model/**
+!model/**/*.py
+!scripts/
+scripts/**
+!scripts/**/*.py
+**/__pycache__/

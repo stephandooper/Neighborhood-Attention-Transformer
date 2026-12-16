@@ -43,7 +43,8 @@ from timm.scheduler import *
 from timm.utils import ApexScaler, NativeScaler
 
 import model.classifiers  # Register models with timm.
-from extras import get_gflops, get_mparams
+from .extras import get_gflops, get_mparams
+from .parquet_dataset import ParquetImageDataset
 
 import yaml
 import builtins as __builtin__
@@ -97,7 +98,7 @@ def get_args_parser(parents=[], read_config=False):
     parser.add_argument('data_dir', metavar='DIR',
                         help='path to dataset')
     parser.add_argument('--dataset', '-d', metavar='NAME', default='',
-                        help='dataset type (default: ImageFolder/ImageTar if empty)')
+                        help='dataset type (parquet, or ImageFolder/ImageTar if empty)')
     parser.add_argument('--train-split', metavar='NAME', default='train',
                         help='dataset train split (default: train)')
     parser.add_argument('--val-split', metavar='NAME', default='validation',
@@ -318,7 +319,9 @@ def get_args_parser(parents=[], read_config=False):
                         help='Best metric (default: "top1"')
     parser.add_argument('--tta', type=int, default=0, metavar='N',
                         help='Test/inference time augmentation (oversampling) factor. 0=None (default: 0)')
-    parser.add_argument("--local_rank", default=0, type=int)
+    parser.add_argument('--local-rank', '--local_rank', default=0, type=int)
+    parser.add_argument('--count-flops', action='store_true',
+                        help='count FLOPs with fvcore and the NATTEN FLOP handler')
     parser.add_argument('--use-multi-epochs-loader', action='store_true', default=False,
                         help='use the multi-epochs-loader to save time at the beginning of every epoch')
     parser.add_argument('--torchscript', dest='torchscript', action='store_true',
@@ -359,6 +362,7 @@ def _parse_args(read_config=False):
 
 def main(args):
     args.prefetcher = not args.no_prefetcher
+    args.local_rank = int(os.environ.get('LOCAL_RANK', args.local_rank))
     args.distributed = False
     if 'WORLD_SIZE' in os.environ:
         args.distributed = int(os.environ['WORLD_SIZE']) > 1
@@ -416,13 +420,12 @@ def main(args):
 
     model.cuda()
 
-    if args.local_rank == 0 and not args.torchscript:
-        with torch.cuda.device(args.local_rank):
+    if args.rank == 0 and not args.torchscript:
+        args.mparams = get_mparams(model)
+        builtin_print(f'Model {safe_model_name(args.model)} created. {args.mparams:.3f}M Params')
+        if args.count_flops:
             args.gmacs = get_gflops(model, img_size=args.img_size, device='cuda')
-            args.mparams = get_mparams(model)
-
-        builtin_print(f'Model {safe_model_name(args.model)} created.')
-        builtin_print(f'{args.mparams:.3f}M Params and {args.gmacs:.3f}GFLOPs')
+            builtin_print(f'{args.gmacs:.3f} GFLOPs')
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)
 
@@ -511,34 +514,35 @@ def main(args):
         # NOTE: EMA model does not need to be wrapped by DDP
 
     # create the train and eval datasets
-    dataset_train = create_dataset(
-        args.dataset, root=args.data_dir, split=args.train_split, is_training=True,
-        class_map=args.class_map,
-        download=args.dataset_download,
-        batch_size=args.batch_size,
-        repeats=args.epoch_repeats)
-    dataset_eval = None
-    if not args.disable_eval:
-        dataset_eval = create_dataset(
-            args.dataset, root=args.data_dir, split=args.val_split, is_training=False,
+    if args.dataset == 'parquet':
+        if args.class_map:
+            raise ValueError('--class-map is not supported with Parquet datasets')
+        dataset_train = ParquetImageDataset(args.data_dir, args.train_split)
+    else:
+        dataset_train = create_dataset(
+            args.dataset, root=args.data_dir, split=args.train_split, is_training=True,
             class_map=args.class_map,
             download=args.dataset_download,
-            batch_size=args.batch_size)
+            batch_size=args.batch_size,
+            repeats=args.epoch_repeats)
+    dataset_eval = None
+    if not args.disable_eval:
+        if args.dataset == 'parquet':
+            dataset_eval = ParquetImageDataset(args.data_dir, args.val_split)
+        else:
+            dataset_eval = create_dataset(
+                args.dataset, root=args.data_dir, split=args.val_split, is_training=False,
+                class_map=args.class_map,
+                download=args.dataset_download,
+                batch_size=args.batch_size)
 
-    # setup learning rate schedule and starting epoch
-    lr_scheduler, num_epochs = create_scheduler(args, optimizer, len(dataset_train))
+    # Resolve the starting epoch before setting up the learning rate schedule.
     start_epoch = 0
     if args.start_epoch is not None:
         # a specified start_epoch will always override the resume epoch
         start_epoch = args.start_epoch
     elif resume_epoch is not None:
         start_epoch = resume_epoch
-    if lr_scheduler is not None and start_epoch > 0:
-        lr_scheduler.step(start_epoch)
-
-    if args.local_rank == 0:
-        builtin_print('Scheduled epochs: {}'.format(num_epochs))
-
     # setup mixup / cutmix
     collate_fn = None
     mixup_fn = None
@@ -591,6 +595,16 @@ def main(args):
         use_multi_epochs_loader=args.use_multi_epochs_loader,
         worker_seeding=args.worker_seeding,
     )
+    lr_scheduler, num_epochs = create_scheduler(args, optimizer, len(loader_train))
+    if lr_scheduler is not None and start_epoch > 0:
+        if args.sched_epochwise:
+            lr_scheduler.step(start_epoch)
+        else:
+            lr_scheduler.step_update(start_epoch * len(loader_train))
+
+    if args.local_rank == 0:
+        builtin_print('Scheduled epochs: {}'.format(num_epochs))
+
     loader_eval = None
     if dataset_eval is not None:
         loader_eval = create_loader(
@@ -793,8 +807,8 @@ def train_one_epoch(
                     'LR: {lr:.3e}  '
                     'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
                         epoch,
-                        batch_idx, len(loader),
-                        100. * batch_idx / last_idx,
+                        batch_idx + 1, num_iters,
+                        100. * (batch_idx + 1) / num_iters,
                         loss=losses_m,
                         batch_time=batch_time_m,
                         rate=input.size(0) * args.world_size / batch_time_m.val,
@@ -888,8 +902,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='')
     return metrics
 
 
-def create_scheduler(args, optimizer, n_samples):
-    iters_per_epoch = n_samples // (args.batch_size * args.world_size)
+def create_scheduler(args, optimizer, iters_per_epoch):
     num_epochs = args.epochs
     num_steps = num_epochs * iters_per_epoch
     warmup_steps = args.warmup_epochs * iters_per_epoch
@@ -979,15 +992,15 @@ def create_scheduler(args, optimizer, n_samples):
             cooldown_t=0,
             **noise_args,
         )
-    elif args.sched == 'poly':
+    elif args.sched in ('linear', 'poly'):
         lr_scheduler = PolyLRScheduler(
             optimizer,
-            power=args.decay_rate,  # overloading 'decay_rate' as polynomial power
+            power=1.0 if args.sched == 'linear' else args.decay_rate,
             t_initial=num_epochs if args.sched_epochwise else num_steps,
             lr_min=args.min_lr,
             warmup_lr_init=args.warmup_lr,
             warmup_t=args.warmup_epochs if args.sched_epochwise else warmup_steps,
-            k_decay=getattr(args, 'lr_k_decay', 1.0),
+            k_decay=1.0 if args.sched == 'linear' else getattr(args, 'lr_k_decay', 1.0),
             t_in_epochs=args.sched_epochwise,
             **cycle_args,
             **noise_args,

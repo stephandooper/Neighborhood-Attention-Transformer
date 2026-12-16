@@ -137,11 +137,14 @@ torchvision 0.28.0 built for CUDA 13.0, NATTEN 0.21.7 for that same PyTorch/CUDA
 combination, and timm 1.0.32. Run `python -m scripts.benchmark_nat --help` for
 the benchmark options.
 
-### Shared model package
+### Running from the checkout
 
-After installing the dependencies for your task, install the shared model package
-from the repository root in the same environment:
+Run the classification entry points from the repository root in the environment
+above:
 
 ```bash
-pip install -e .
+python -m classification.train --help
+python -m classification.validate --help
 ```
+
+See the [classification instructions](classification/README.md) for training and validation commands.

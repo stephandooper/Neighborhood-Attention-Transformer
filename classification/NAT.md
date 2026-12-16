@@ -1,6 +1,6 @@
 # NAT - Classification
 
-Make sure to set up your environment according to the [classification README](README.md).
+Set up the environment using the [classification README](README.md) and run the commands below from the repository root.
 
 ## Training on ImageNet-1k
 <details>
@@ -9,7 +9,7 @@ Make sure to set up your environment according to the [classification README](RE
 </summary>
 
 ```shell
-./dist_train.sh $NUM_GPUS -c configs/nat_mini.yml /path/to/ImageNet1k
+bash classification/dist_train.sh "$NUM_GPUS" -c classification/configs/nat_mini.yml /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -18,7 +18,7 @@ Make sure to set up your environment according to the [classification README](RE
 </summary>
 
 ```shell
-./dist_train.sh $NUM_GPUS -c configs/nat_tiny.yml /path/to/ImageNet1k
+bash classification/dist_train.sh "$NUM_GPUS" -c classification/configs/nat_tiny.yml /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -27,7 +27,7 @@ Make sure to set up your environment according to the [classification README](RE
 </summary>
 
 ```shell
-./dist_train.sh $NUM_GPUS -c configs/nat_small.yml /path/to/ImageNet1k
+bash classification/dist_train.sh "$NUM_GPUS" -c classification/configs/nat_small.yml /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -36,7 +36,7 @@ Make sure to set up your environment according to the [classification README](RE
 </summary>
 
 ```shell
-./dist_train.sh $NUM_GPUS -c configs/nat_base.yml /path/to/ImageNet1k
+bash classification/dist_train.sh "$NUM_GPUS" -c classification/configs/nat_base.yml /path/to/ImageNet1k
 ```
 </details>
 
@@ -47,7 +47,7 @@ Make sure to set up your environment according to the [classification README](RE
 </summary>
 
 ```shell
-python3 validate.py --model nat_mini --pretrained /path/to/ImageNet1k
+python -m classification.validate --model nat_mini --pretrained /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -56,7 +56,7 @@ python3 validate.py --model nat_mini --pretrained /path/to/ImageNet1k
 </summary>
 
 ```shell
-python3 validate.py --model nat_tiny --pretrained /path/to/ImageNet1k
+python -m classification.validate --model nat_tiny --pretrained /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -65,7 +65,7 @@ python3 validate.py --model nat_tiny --pretrained /path/to/ImageNet1k
 </summary>
 
 ```shell
-python3 validate.py --model nat_small --pretrained /path/to/ImageNet1k
+python -m classification.validate --model nat_small --pretrained /path/to/ImageNet1k
 ```
 </details>
 <details>
@@ -74,7 +74,7 @@ python3 validate.py --model nat_small --pretrained /path/to/ImageNet1k
 </summary>
 
 ```shell
-python3 validate.py --model nat_base --pretrained /path/to/ImageNet1k
+python -m classification.validate --model nat_base --pretrained /path/to/ImageNet1k
 ```
 </details>
 

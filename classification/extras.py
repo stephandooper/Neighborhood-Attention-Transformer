@@ -1,9 +1,13 @@
 import torch
-from fvcore.nn import FlopCountAnalysis
-from natten.flops import add_natten_handle
 
 
 def get_gflops(model, img_size=224, disable_warnings=False, device='cpu'):
+    try:
+        from fvcore.nn import FlopCountAnalysis
+        from natten.flops import add_natten_handle
+    except ImportError as exc:
+        raise RuntimeError('--count-flops requires fvcore and NATTEN with natten.flops.add_natten_handle.') from exc
+
     flop_ctr = FlopCountAnalysis(model, torch.randn(1, 3, img_size, img_size).to(device))
     flop_ctr = add_natten_handle(flop_ctr)
     if disable_warnings:

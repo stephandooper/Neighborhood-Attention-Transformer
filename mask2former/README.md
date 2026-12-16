@@ -30,6 +30,9 @@ Per Mask2Former's instructions, you also need to compile MSDeformableAttn before
 Make sure to refer to [Mask2Former's dataset instructions](M2F/datasets/README.md) to set up dataset paths before training/evaluation.
 
 ## Training
+From the repository root, run `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"`
+in the same shell before changing into `mask2former/` for the commands below.
+
 Just set `$CONFIG` to whichever you prefer, and run:
 ```
 python train_m2f.py --num-gpus 8 --config-file $CONFIG

@@ -31,8 +31,8 @@ timm==0.5.0
 fvcore==0.1.5.post20220305
 ```
 
-After installing the dependencies, run `pip install -e .` from the repository
-root in the same environment to install the shared model package.
+From the repository root, run `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"`
+in the same shell before changing into `detection/` to run the task commands.
 
 ## Training and checkpoints
 

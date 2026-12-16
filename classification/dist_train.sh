@@ -1,6 +1,11 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Copyright Ross Wightman (https://github.com/rwightman)
 
-NUM_PROC=$1
+if [ "$#" -eq 0 ]; then
+    echo "Usage: bash classification/dist_train.sh <num_gpus> [training args...]" >&2
+    exit 2
+fi
+
+NUM_PROC="$1"
 shift
-python3 -m torch.distributed.launch --nproc_per_node=$NUM_PROC --master_port=11223 train.py "$@"
+exec torchrun --standalone --nproc-per-node="$NUM_PROC" --module classification.train "$@"

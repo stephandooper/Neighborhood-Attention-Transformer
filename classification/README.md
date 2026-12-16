@@ -1,35 +1,60 @@
 # Image Classification
 
-## Requirements
-Python 3.8 or higher is recommended.
-PyTorch version `1.11` is recommended for reproducibility, but you shouldn't face any issues going all the way up to 1.13.
-For ease of use, you can just set up a new environment and run the following:
-```shell
-pip3 install -r requirements-base.txt # Installs torch
-pip3 install -r requirements.txt # Installs NATTEN, timm, and fvcore
+## Training and validation
+
+Use the [locked CUDA environment](../README.md#cuda-environment-with-uv) and run these commands from the repository root. The default ImageNet reader expects class folders inside `train/` and `val/` or `validation/`.
+
+```bash
+python -m classification.train -c classification/configs/nat_tiny.yml /path/to/ImageNet1k
+bash classification/dist_train.sh 2 -c classification/configs/nat_tiny.yml /path/to/ImageNet1k
+python -m classification.validate --model nat_tiny --pretrained /path/to/ImageNet1k
 ```
-This will install the recommended torch and torchvision, 
-our PyTorch extension ([NATTEN](https://github.com/SHI-Labs/NATTEN)),
-[timm](https://github.com/rwightman/pytorch-image-models/), 
-and all other dependencies.
 
-Our models are based on PyTorch, and was trained on ImageNet-1K classification using the 
-[timm](https://github.com/rwightman/pytorch-image-models/) package. 
-Additionally, they depend on our extension, [NATTEN](https://github.com/SHI-Labs/NATTEN), which you can install 
-[by referring to our website](https://www.shi-labs.com/natten/). 
-The version of the [timm](https://github.com/rwightman/pytorch-image-models/) training script available here also 
-requires [https://github.com/facebookresearch/fvcore](fvcore) to count FLOPs.
-The following are the recommended versions of these libraries and are strongly encouraged for reproducibility and speed:
-```shell
-torch==1.11.0+cu113
-torchvision==0.12.0+cu113
+### Local ImageNet Parquet shards
 
-natten==0.14.4+torch111cu113 # Wheels: http://www.shi-labs.com/natten/wheels/cu113/torch1.11/index.html
+Use `--dataset parquet` when the dataset directory contains the downloaded shards
+directly. The default split names select `train-*.parquet` and
+`validation-*.parquet` in that directory. The files need `image` and integer
+`label` columns. The ImageNet Hugging Face shards use this format. Override the
+names with `--train-split`, `--val-split`, or validation's `--split` if needed.
 
-timm==0.5.0
-fvcore==0.1.5.post20220305
-pyyaml==6.0
+To check the shards before training, run these optional commands from the
+repository root. Replace the path with your dataset directory:
+
+```bash
+python -c "from classification.parquet_dataset import ParquetImageDataset; d = ParquetImageDataset('/path/to/shards', 'train'); image, label = d[0]; print('train', len(d), image.size, label)"
+python -c "from classification.parquet_dataset import ParquetImageDataset; d = ParquetImageDataset('/path/to/shards', 'validation'); image, label = d[0]; print('validation', len(d), image.size, label)"
 ```
+
+Each command prints the split name, number of samples, first image dimensions,
+and its label. The first run prepares the split's cache and can take time and
+disk space. Training and validation also prepare the cache automatically if
+needed.
+
+Once the dataset is ready, run training or validation:
+
+```bash
+python -m classification.train -c classification/configs/nat_tiny.yml --dataset parquet /path/to/shards
+bash classification/dist_train.sh 2 -c classification/configs/nat_tiny.yml --dataset parquet /path/to/shards
+python -m classification.validate --model nat_tiny --checkpoint /path/to/checkpoint.pth --dataset parquet /path/to/shards
+```
+
+Hugging Face Datasets prepares a local Arrow cache from the Parquet files on
+first use. Allow additional disk space for the prepared cache and time for this
+initial step. Set `HF_DATASETS_CACHE=/path/to/cache` before running to choose its
+location. Subsequent runs reuse the cache. Images are decoded as samples are read,
+and the training sampler shuffles their indices each epoch. Distributed training
+uses the existing distributed sampler.
+
+The official ImageNet-1k dataset has separate train, validation and test splits.
+Train on the training shards and measure accuracy using the labeled validation
+shards. The official test labels are hidden, and the Hugging Face test split uses
+`-1` for its labels, so it cannot be used for accuracy evaluation here. The
+Parquet reader reports an error if it encounters an unlabeled sample. ImageNet
+class IDs in the shards must match the model's output order, particularly when
+evaluating an existing checkpoint.
+
+`--count-flops` requires `fvcore` and the legacy `natten.flops` handler. The pinned modern NATTEN release does not provide that handler.
 
 ## Models
 

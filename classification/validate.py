@@ -24,7 +24,8 @@ from timm.data import create_dataset, create_loader, resolve_data_config, RealLa
 from timm.utils import accuracy, AverageMeter, natural_key, setup_default_logging, set_jit_legacy
 
 import model.classifiers  # Register models with timm.
-from extras import get_gflops, get_mparams
+from .extras import get_gflops, get_mparams
+from .parquet_dataset import ParquetImageDataset
 
 has_apex = False
 try:
@@ -48,7 +49,7 @@ parser = argparse.ArgumentParser(description='PyTorch ImageNet Validation')
 parser.add_argument('data', metavar='DIR',
                     help='path to dataset')
 parser.add_argument('--dataset', '-d', metavar='NAME', default='',
-                    help='dataset type (default: ImageFolder/ImageTar if empty)')
+                    help='dataset type (parquet, or ImageFolder/ImageTar if empty)')
 parser.add_argument('--split', metavar='NAME', default='validation',
                     help='dataset split (default: validation)')
 parser.add_argument('--dataset-download', action='store_true', default=False,
@@ -89,6 +90,8 @@ parser.add_argument('--test-pool', dest='test_pool', action='store_true',
                     help='enable test time pool')
 parser.add_argument('--no-prefetcher', action='store_true', default=False,
                     help='disable fast prefetcher')
+parser.add_argument('--count-flops', action='store_true',
+                    help='count FLOPs with fvcore and the NATTEN FLOP handler')
 parser.add_argument('--pin-mem', action='store_true', default=False,
                     help='Pin CPU memory in DataLoader for more efficient (sometimes) transfer to GPU.')
 parser.add_argument('--channels-last', action='store_true', default=False,
@@ -167,9 +170,12 @@ def validate(args):
     if args.apex_amp:
         model = amp.initialize(model, opt_level='O1')
 
-    gflops = get_gflops(model, img_size=args.img_size, device='cuda')
     mparams = get_mparams(model)
-    _logger.info(f'Model {args.model} created, {mparams:.3f}M Params and {gflops:.3f}GFLOPs')
+    _logger.info(f'Model {args.model} created. {mparams:.3f}M Params')
+    gflops = None
+    if args.count_flops:
+        gflops = get_gflops(model, img_size=args.img_size, device='cuda')
+        _logger.info(f'{gflops:.3f} GFLOPs')
 
     if args.channels_last:
         model = model.to(memory_format=torch.channels_last)
@@ -179,9 +185,14 @@ def validate(args):
 
     criterion = nn.CrossEntropyLoss().cuda()
 
-    dataset = create_dataset(
-        root=args.data, name=args.dataset, split=args.split,
-        download=args.dataset_download, load_bytes=args.tf_preprocessing, class_map=args.class_map)
+    if args.dataset == 'parquet':
+        if args.class_map or args.tf_preprocessing or args.real_labels:
+            raise ValueError('--class-map, --tf-preprocessing and --real-labels are not supported with Parquet datasets')
+        dataset = ParquetImageDataset(args.data, args.split)
+    else:
+        dataset = create_dataset(
+            root=args.data, name=args.dataset, split=args.split,
+            download=args.dataset_download, load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
     if args.valid_labels:
         with open(args.valid_labels, 'r') as f:
@@ -270,7 +281,7 @@ def validate(args):
         top1=round(top1a, 4), top1_err=round(100 - top1a, 4),
         top5=round(top5a, 4), top5_err=round(100 - top5a, 4),
         param_count=round(mparams, 2),
-        flop_count=round(gflops, 2),
+        flop_count=None if gflops is None else round(gflops, 2),
         img_size=data_config['input_size'][-1],
         cropt_pct=crop_pct,
         interpolation=data_config['interpolation'])

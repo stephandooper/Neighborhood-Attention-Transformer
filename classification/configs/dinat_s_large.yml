@@ -1,4 +1,4 @@
-model: dinat_large
+model: dinat_s_large
 lr: 5e-5
 cooldown_epochs: 0
 warmup_epochs: 0
