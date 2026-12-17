@@ -26,6 +26,7 @@ import os
 import logging
 from collections import OrderedDict
 from contextlib import suppress
+from functools import partial
 from datetime import datetime
 
 import torch
@@ -60,12 +61,7 @@ try:
 except ImportError:
     has_apex = False
 
-has_native_amp = False
-try:
-    if getattr(torch.cuda.amp, 'autocast') is not None:
-        has_native_amp = True
-except AttributeError:
-    pass
+has_native_amp = torch.amp.autocast_mode.is_autocast_available('cuda')
 
 try:
     import wandb
@@ -510,7 +506,7 @@ def main(args):
         if args.local_rank == 0:
             builtin_print('Using NVIDIA APEX AMP. Training in mixed precision.')
     elif use_amp == 'native':
-        amp_autocast = torch.cuda.amp.autocast
+        amp_autocast = partial(torch.amp.autocast, 'cuda')
         loss_scaler = NativeScaler()
         if args.local_rank == 0:
             builtin_print('Using native Torch AMP. Training in mixed precision.')

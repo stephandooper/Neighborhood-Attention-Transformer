@@ -18,6 +18,7 @@ import torch.nn as nn
 import torch.nn.parallel
 from collections import OrderedDict
 from contextlib import suppress
+from functools import partial
 
 from timm.layers import apply_test_time_pool
 from timm.models import create_model, load_checkpoint, is_model, list_models
@@ -35,12 +36,7 @@ try:
 except ImportError:
     pass
 
-has_native_amp = False
-try:
-    if getattr(torch.cuda.amp, 'autocast') is not None:
-        has_native_amp = True
-except AttributeError:
-    pass
+has_native_amp = torch.amp.autocast_mode.is_autocast_available('cuda')
 
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate')
@@ -133,7 +129,7 @@ def validate(args):
             _logger.warning("Neither APEX or Native Torch AMP is available.")
     assert not args.apex_amp or not args.native_amp, "Only one AMP mode should be set."
     if args.native_amp:
-        amp_autocast = torch.cuda.amp.autocast
+        amp_autocast = partial(torch.amp.autocast, 'cuda')
         _logger.info('Validating in mixed precision with native PyTorch AMP.')
     elif args.apex_amp:
         _logger.info('Validating in mixed precision with NVIDIA APEX AMP.')
