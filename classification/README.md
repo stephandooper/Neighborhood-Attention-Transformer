@@ -74,6 +74,18 @@ torchrun --standalone --nproc-per-node=2 --module classification.train \
   --log-wandb --project nat-imagenet
 ```
 
+If standalone rendezvous hits a TCPStore hostname timeout in the same container, use static loopback rendezvous for workers sharing a network namespace. Choose a free port for each concurrent job; NCCL still handles gradient synchronization.
+
+```bash
+torchrun \
+  --nnodes=1 --nproc-per-node=2 \
+  --rdzv-backend=static --master-addr=127.0.0.1 --master-port=29517 \
+  --module classification.train \
+  -c classification/configs/rope_axial/nat_tiny.yml \
+  --dataset parquet /data/imagenet/data/ \
+  --log-wandb --project nat-imagenet
+```
+
 Both RoPE variants accept streamed batches of complete images: the positional grid is computed per image. The Parquet loader uses an indexed cache. Incremental tiles and causal attention are not supported.
 
 ## Models
