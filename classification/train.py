@@ -34,8 +34,8 @@ import torchvision.utils
 from torch.nn.parallel import DistributedDataParallel as NativeDDP
 
 from timm.data import create_dataset, create_loader, resolve_data_config, Mixup, FastCollateMixup, AugMixDataset
-from timm.models import create_model, safe_model_name, resume_checkpoint, load_checkpoint,\
-    convert_splitbn_model, model_parameters
+from timm.layers import convert_splitbn_model
+from timm.models import create_model, safe_model_name, resume_checkpoint, load_checkpoint, model_parameters
 from timm.utils import *
 from timm.loss import *
 from timm.optim import create_optimizer_v2, optimizer_kwargs
@@ -111,6 +111,8 @@ def get_args_parser(parents=[], read_config=False):
     # Model parameters
     parser.add_argument('--model', default='nat_tiny', type=str, metavar='MODEL',
                         help='Name of model to train (default: "nat_tiny"')
+    parser.add_argument('--pos-encoding', choices=('rpb', 'rope_axial', 'rope_mixed'), default='rpb')
+    parser.add_argument('--attention-backend', choices=('flex', 'natten'), default='flex')
     parser.add_argument('--pretrained', action='store_true', default=False,
                         help='Start with pretrained version of specified network (if avail)')
     parser.add_argument('--initial-checkpoint', default='', type=str, metavar='PATH',
@@ -346,9 +348,15 @@ def _parse_args(read_config=False):
     parser, config_parser = parser
     # Do we have a config file to parse?
     args_config, remaining = config_parser.parse_known_args()
-    if args_config.config and os.path.isfile(args_config.config):
+    if args_config.config and not os.path.isfile(args_config.config):
+        parser.error(f'Config file not found: {args_config.config}')
+    if args_config.config:
         with open(args_config.config, 'r') as f:
             cfg = yaml.safe_load(f)
+            for key, choices in (('pos_encoding', ('rpb', 'rope_axial', 'rope_mixed')),
+                                 ('attention_backend', ('flex', 'natten'))):
+                if key in cfg and cfg[key] not in choices:
+                    parser.error(f'Invalid {key} in config: {cfg[key]!r}')
             parser.set_defaults(**cfg)
     else:
         builtin_print("NO CONFIG FILE FOUND, using defaults!")
@@ -357,6 +365,21 @@ def _parse_args(read_config=False):
     # defaults will have been overridden if config file specified.
     args = parser.parse_args(remaining)
 
+    supported = {
+        'nat_mini', 'nat_tiny', 'nat_small', 'nat_base',
+        'dinat_mini', 'dinat_tiny', 'dinat_small', 'dinat_base',
+        'dinat_large', 'dinat_large_384', 'dinat_large_384_11x11',
+        'dinat_large_21k', 'dinat_large_21k_11x11',
+        'dinat_s_tiny', 'dinat_s_small', 'dinat_s_base', 'dinat_s_large',
+        'dinat_s_large_384', 'dinat_s_large_21k',
+    }
+    args.hierarchical_attention = args.model in supported
+    if not args.hierarchical_attention and (args.pos_encoding != 'rpb' or args.attention_backend != 'flex'):
+        parser.error('Selected position encoding/backend is supported only for hierarchical NAT, DiNAT, and DiNAT-S classifiers')
+    if args.pos_encoding == 'rpb' and args.attention_backend == 'natten':
+        parser.error('RPB requires the flex attention backend')
+    if args.pos_encoding != 'rpb' and args.pretrained:
+        parser.error('RoPE cannot be used with --pretrained')
     return args, parser
 
 
@@ -400,6 +423,10 @@ def main(args):
 
     random_seed(args.seed, args.rank)
 
+    if args.rank == 0 and args.hierarchical_attention:
+        builtin_print(f'Position encoding: {args.pos_encoding}; attention backend: {args.attention_backend}')
+    attention_options = (dict(pos_encoding=args.pos_encoding, attention_backend=args.attention_backend)
+                         if args.hierarchical_attention else {})
     model = create_model(
         args.model,
         pretrained=args.pretrained,
@@ -413,7 +440,8 @@ def main(args):
         bn_momentum=args.bn_momentum,
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
-        checkpoint_path=args.initial_checkpoint)
+        checkpoint_path=args.initial_checkpoint,
+        **attention_options)
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes  # FIXME handle model default vs config num_classes more elegantly

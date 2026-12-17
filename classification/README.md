@@ -5,8 +5,8 @@
 Use the [locked CUDA environment](../README.md#cuda-environment-with-uv) and run these commands from the repository root. The default ImageNet reader expects class folders inside `train/` and `val/` or `validation/`.
 
 ```bash
-python -m classification.train -c classification/configs/nat_tiny.yml /path/to/ImageNet1k
-bash classification/dist_train.sh 2 -c classification/configs/nat_tiny.yml /path/to/ImageNet1k
+python -m classification.train -c classification/configs/rpb/nat_tiny.yml /path/to/ImageNet1k
+bash classification/dist_train.sh 2 -c classification/configs/rpb/nat_tiny.yml /path/to/ImageNet1k
 python -m classification.validate --model nat_tiny --pretrained /path/to/ImageNet1k
 ```
 
@@ -34,8 +34,8 @@ needed.
 Once the dataset is ready, run training or validation:
 
 ```bash
-python -m classification.train -c classification/configs/nat_tiny.yml --dataset parquet /path/to/shards
-bash classification/dist_train.sh 2 -c classification/configs/nat_tiny.yml --dataset parquet /path/to/shards
+python -m classification.train -c classification/configs/rpb/nat_tiny.yml --dataset parquet /path/to/shards
+bash classification/dist_train.sh 2 -c classification/configs/rpb/nat_tiny.yml --dataset parquet /path/to/shards
 python -m classification.validate --model nat_tiny --checkpoint /path/to/checkpoint.pth --dataset parquet /path/to/shards
 ```
 
@@ -56,8 +56,20 @@ evaluating an existing checkpoint.
 
 `--count-flops` requires `fvcore` and the legacy `natten.flops` handler. The pinned modern NATTEN release does not provide that handler.
 
+### RoPE training
+
+RoPE training presets use FlexAttention by default. Select NATTEN with `--attention-backend natten`:
+
+```bash
+python -m classification.train -c classification/configs/rope_axial/nat_tiny.yml --dataset parquet /path/to/shards
+python -m classification.train -c classification/configs/rope_mixed/nat_tiny.yml --attention-backend natten --dataset parquet /path/to/shards
+```
+
+Both RoPE variants accept streamed batches of complete images: the positional grid is computed per image. The Parquet loader uses an indexed cache. Incremental tiles and causal attention are not supported.
+
 ## Models
 
 * [Neighborhood Attention Transformer (NAT)](NAT.md)
 
 * [Dilated Neighborhood Attention Transformer (DiNAT)](DiNAT.md)
+

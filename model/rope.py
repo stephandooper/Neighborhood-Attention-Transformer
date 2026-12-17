@@ -33,7 +33,10 @@ class RotaryEmbedding2D(nn.Module):
 
     def forward(self, query, key, height, width):
         if self.mode == "rope_axial":
-            cos, sin = _axial_cos_sin(height, width, self.head_dim, query.device)
+            if torch.compiler.is_compiling():
+                cos, sin = _axial_cos_sin_uncached(height, width, self.head_dim, query.device)
+            else:
+                cos, sin = _axial_cos_sin(height, width, self.head_dim, query.device)
         else:
             rows, columns = _coordinates(height, width, query.device)
             y_frequencies, x_frequencies = self.frequencies.float().unbind(dim=1)
@@ -57,6 +60,10 @@ def _coordinates(height, width, device):
 
 @lru_cache(maxsize=32)
 def _axial_cos_sin(height, width, head_dim, device):
+    return _axial_cos_sin_uncached(height, width, head_dim, device)
+
+
+def _axial_cos_sin_uncached(height, width, head_dim, device):
     # Training can reuse a table that was first requested during inference.
     with torch.inference_mode(False):
         rows, columns = _coordinates(height, width, device)
