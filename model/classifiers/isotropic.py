@@ -132,8 +132,13 @@ class NATIsotropic(nn.Module):
                  drop_path_rate=0.1,
                  norm_layer=nn.LayerNorm,
                  patch_norm=True,
+                 pos_encoding="rpb",
+                 attention_backend="flex",
                  **kwargs):
         super().__init__()
+        if layer is VisionTransformerLayer and (pos_encoding != "rpb" or attention_backend != "flex"):
+            raise ValueError("ViT-RPB supports only RPB with its global attention")
+        self.pos_encoding = pos_encoding
         self.num_classes = num_classes
         self.embed_dim = embed_dim
         self.patch_norm = patch_norm
@@ -150,6 +155,11 @@ class NATIsotropic(nn.Module):
         # stochastic depth
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, depth)]  # stochastic depth decay rule
 
+        # Preserve the default call signature for custom layer factories.
+        attention_options = {}
+        if pos_encoding != "rpb" or attention_backend != "flex":
+            attention_options = dict(pos_encoding=pos_encoding, attention_backend=attention_backend)
+
         # build layers
         self.layers = nn.Sequential(
                     *[layer(
@@ -162,7 +172,7 @@ class NATIsotropic(nn.Module):
                         qkv_bias=qkv_bias, qk_scale=qk_scale,
                         drop=drop_rate, attn_drop=attn_drop_rate,
                         drop_path=dpr[i],
-                        norm_layer=norm_layer) for i in range(depth)])
+                        norm_layer=norm_layer, **attention_options) for i in range(depth)])
 
         self.norm = norm_layer(embed_dim)
         self.avgpool = nn.AdaptiveAvgPool1d(1)

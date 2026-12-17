@@ -326,6 +326,8 @@ def get_args_parser(parents=[], read_config=False):
                         help='count FLOPs with fvcore and the NATTEN FLOP handler')
     parser.add_argument('--use-multi-epochs-loader', action='store_true', default=False,
                         help='use the multi-epochs-loader to save time at the beginning of every epoch')
+    parser.add_argument('--compile', action=argparse.BooleanOptionalAction, default=False,
+                        help='Compile the training model')
     parser.add_argument('--torchscript', dest='torchscript', action='store_true',
                         help='convert model torchscript for inference')
     parser.add_argument('--log-wandb', action='store_true', default=False,
@@ -357,6 +359,8 @@ def _parse_args(read_config=False):
                                  ('attention_backend', ('flex', 'natten'))):
                 if key in cfg and cfg[key] not in choices:
                     parser.error(f'Invalid {key} in config: {cfg[key]!r}')
+            if 'compile' in cfg and not isinstance(cfg['compile'], bool):
+                parser.error(f"Invalid compile in config (expected boolean): {cfg['compile']!r}")
             parser.set_defaults(**cfg)
     else:
         builtin_print("NO CONFIG FILE FOUND, using defaults!")
@@ -367,17 +371,21 @@ def _parse_args(read_config=False):
 
     supported = {
         'nat_mini', 'nat_tiny', 'nat_small', 'nat_base',
+        'nat_isotropic_small', 'nat_isotropic_base',
+        'dinat_isotropic_small', 'dinat_isotropic_base',
         'dinat_mini', 'dinat_tiny', 'dinat_small', 'dinat_base',
         'dinat_large', 'dinat_large_384', 'dinat_large_384_11x11',
         'dinat_large_21k', 'dinat_large_21k_11x11',
         'dinat_s_tiny', 'dinat_s_small', 'dinat_s_base', 'dinat_s_large',
         'dinat_s_large_384', 'dinat_s_large_21k',
     }
-    args.hierarchical_attention = args.model in supported
-    if not args.hierarchical_attention and (args.pos_encoding != 'rpb' or args.attention_backend != 'flex'):
-        parser.error('Selected position encoding/backend is supported only for hierarchical NAT, DiNAT, and DiNAT-S classifiers')
+    args.neighborhood_attention = args.model in supported
+    if not args.neighborhood_attention and (args.pos_encoding != 'rpb' or args.attention_backend != 'flex'):
+        parser.error('Selected position encoding/backend is supported only for NAT, DiNAT, and DiNAT-S neighborhood-attention classifiers')
     if args.pos_encoding == 'rpb' and args.attention_backend == 'natten':
         parser.error('RPB requires the flex attention backend')
+    if args.compile and args.torchscript:
+        parser.error('--compile cannot be combined with --torchscript')
     if args.pos_encoding != 'rpb' and args.pretrained:
         parser.error('RoPE cannot be used with --pretrained')
     return args, parser
@@ -423,10 +431,10 @@ def main(args):
 
     random_seed(args.seed, args.rank)
 
-    if args.rank == 0 and args.hierarchical_attention:
+    if args.rank == 0 and args.neighborhood_attention:
         builtin_print(f'Position encoding: {args.pos_encoding}; attention backend: {args.attention_backend}')
     attention_options = (dict(pos_encoding=args.pos_encoding, attention_backend=args.attention_backend)
-                         if args.hierarchical_attention else {})
+                         if args.neighborhood_attention else {})
     model = create_model(
         args.model,
         pretrained=args.pretrained,
@@ -527,6 +535,11 @@ def main(args):
             model, decay=args.model_ema_decay, device='cpu' if args.model_ema_force_cpu else None)
         if args.resume:
             load_checkpoint(model_ema.module, args.resume, use_ema=True)
+
+    if args.rank == 0:
+        builtin_print(f'Model compile: {args.compile}')
+    if args.compile:
+        model.compile(mode='default')
 
     # setup distributed training
     if args.distributed:

@@ -58,11 +58,20 @@ evaluating an existing checkpoint.
 
 ### RoPE training
 
-RoPE training presets use FlexAttention by default. Select NATTEN with `--attention-backend natten`:
+RoPE presets are available for NAT, DiNAT, DiNAT-S, and isotropic NAT/DiNAT. They use NATTEN and enable model compilation by default. Use `--attention-backend flex` or `--no-compile` to override these settings. RPB presets default to FlexAttention; whole-model compilation is opt-in with `--compile`. Global-attention ViT-RPB has RPB presets only. Compilation cannot be combined with `--torchscript`.
 
 ```bash
 python -m classification.train -c classification/configs/rope_axial/nat_tiny.yml --dataset parquet /path/to/shards
-python -m classification.train -c classification/configs/rope_mixed/nat_tiny.yml --attention-backend natten --dataset parquet /path/to/shards
+python -m classification.train -c classification/configs/rope_mixed/nat_tiny.yml --attention-backend flex --no-compile --dataset parquet /path/to/shards
+```
+
+For two GPUs with W&B logging:
+
+```bash
+torchrun --standalone --nproc-per-node=2 --module classification.train \
+  -c classification/configs/rope_axial/nat_tiny.yml \
+  --dataset parquet /data/imagenet/data/ \
+  --log-wandb --project nat-imagenet
 ```
 
 Both RoPE variants accept streamed batches of complete images: the positional grid is computed per image. The Parquet loader uses an indexed cache. Incremental tiles and causal attention are not supported.

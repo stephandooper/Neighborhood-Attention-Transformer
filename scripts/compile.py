@@ -114,7 +114,7 @@ if train:
 
     # Note that because we are compiling a regular Python function, we do not
     # call any .compile() method.
-    train_opt = torch.compile(train, mode="reduce-overhead")
+    train_opt = torch.compile(train, mode="default", fullgraph=True)
 
     compile_times = []
     for i in range(N_ITERS):
