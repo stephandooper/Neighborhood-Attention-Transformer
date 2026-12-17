@@ -698,6 +698,8 @@ def main(args):
                 safe_model_name(args.model),
                 str(data_config['input_size'][-1])
             ])
+            if args.neighborhood_attention or args.model in {'vitrpb_small', 'vitrpb_base'}:
+                exp_name += '-' + args.pos_encoding
             args.experiment = exp_name
         output_dir = get_outdir(args.output if args.output else './output/train', exp_name)
         decreasing = True if eval_metric == 'loss' else False
@@ -712,7 +714,7 @@ def main(args):
                 wandb.init(
                     id=args.experiment,
                     project=args.project,
-                    name=args.model,
+                    name=exp_name,
                     config=args,
                     resume=bool(args.resume)
                 )
