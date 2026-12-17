@@ -137,6 +137,26 @@ torchvision 0.28.0 built for CUDA 13.0, NATTEN 0.21.7 for that same PyTorch/CUDA
 combination, and timm 1.0.32. Run `python -m scripts.benchmark_nat --help` for
 the benchmark options.
 
+### Building the Docker image
+
+Run these commands from the repository root in WSL2 or on Linux. For a local
+build, load the image into Docker as `nat:cu130`.
+
+```bash
+docker buildx build --platform linux/amd64 --load -t nat:cu130 .
+```
+
+To build once and push both tags to Docker Hub, sign in with `docker login`
+using credentials with push access to both `stephan1993/nat` and
+`stephand1993/nat`. The two tags use different Docker Hub namespaces.
+
+```bash
+docker buildx build --platform linux/amd64 \
+  -t stephan1993/nat:26.12-py3 \
+  -t stephand1993/nat:latest \
+  --push .
+```
+
 ### Running from the checkout
 
 Run the classification entry points from the repository root in the environment

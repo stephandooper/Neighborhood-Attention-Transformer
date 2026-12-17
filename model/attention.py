@@ -51,19 +51,26 @@ class NeighborhoodAttention(nn.Module):
         if attention_backend not in {"flex", "natten"}:
             raise ValueError(f"Unknown attention_backend {attention_backend!r}")
         if pos_encoding == "rpb" and attention_backend == "natten":
-            raise ValueError("The RPB position encoding requires the FlexAttention backend")
+            raise ValueError(
+                "The RPB position encoding requires the FlexAttention backend"
+            )
         if attn_drop != 0.0:
-            raise ValueError("Neighborhood attention does not support attention-probability dropout")
+            raise ValueError(
+                "Neighborhood attention does not support attention-probability dropout"
+            )
 
         self.num_heads = num_heads
         self.head_dim = dim // num_heads
-        self.scale = qk_scale or self.head_dim ** -0.5
+        self.scale = qk_scale or self.head_dim**-0.5
         self.attention_backend = attention_backend
         self.kernel_size = _spatial_pair(kernel_size, "kernel_size", minimum=2)
         # Older NAT implementations used a string to request shape-dependent dilation.
         self.dilation = (
-            None if isinstance(dilation, str)
-            else _spatial_pair(1 if dilation is None else dilation, "dilation", minimum=1)
+            None
+            if isinstance(dilation, str)
+            else _spatial_pair(
+                1 if dilation is None else dilation, "dilation", minimum=1
+            )
         )
         self.qkv = nn.Linear(dim, 3 * dim, bias=qkv_bias)
         if pos_encoding == "rpb":
@@ -109,29 +116,42 @@ class NeighborhoodAttention(nn.Module):
         return self.proj_drop(self.proj(x[:, :height, :width]))
 
     def _forward_flex(self, q, k, v, height, width, dilation):
-        block_mask = _get_block_mask(height, width, self.kernel_size, dilation, q.device)
+        block_mask = _get_block_mask(
+            height, width, self.kernel_size, dilation, q.device
+        )
         score_mod = None
         if self.rpb is not None:
             score_mod = _make_rpb_score_mod(self.rpb, width, self.kernel_size, dilation)
         run_attention = _compiled_flex_attention if q.is_cuda else flex_attention
-        return run_attention(q, k, v, block_mask=block_mask, score_mod=score_mod, scale=self.scale)
+        return run_attention(
+            q, k, v, block_mask=block_mask, score_mod=score_mod, scale=self.scale
+        )
 
     def _forward_natten(self, q, k, v, height, width, dilation):
         from natten import na2d
 
         shape = (q.shape[0], height, width, self.num_heads, self.head_dim)
-        q, k, v = (tensor.transpose(1, 2).reshape(shape).contiguous() for tensor in (q, k, v))
+        q, k, v = (
+            tensor.transpose(1, 2).reshape(shape).contiguous() for tensor in (q, k, v)
+        )
         return na2d(
-            q, k, v, kernel_size=self.kernel_size, dilation=dilation,
-            scale=self.scale, backend="cutlass-fna",
+            q,
+            k,
+            v,
+            kernel_size=self.kernel_size,
+            dilation=dilation,
+            scale=self.scale,
+            backend="cutlass-fna",
         )
 
 
 def _spatial_pair(value, name, minimum):
     if isinstance(value, int):
         value = (value, value)
-    if not isinstance(value, (tuple, list)) or len(value) != 2 or any(
-        not isinstance(axis, int) or axis < minimum for axis in value
+    if (
+        not isinstance(value, (tuple, list))
+        or len(value) != 2
+        or any(not isinstance(axis, int) or axis < minimum for axis in value)
     ):
         raise ValueError(f"{name} must be an integer or pair of integers >= {minimum}")
     return tuple(value)
@@ -145,7 +165,11 @@ def _in_axis_neighborhood(query, key, size, kernel, dilation):
     center = query // dilation
     start = torch.minimum((center - kernel // 2).clamp_min(0), lane_size - kernel)
     key_in_lane = key // dilation
-    return (key % dilation == lane) & (key_in_lane >= start) & (key_in_lane < start + kernel)
+    return (
+        (key % dilation == lane)
+        & (key_in_lane >= start)
+        & (key_in_lane < start + kernel)
+    )
 
 
 @lru_cache(maxsize=32)
@@ -165,7 +189,9 @@ def _build_block_mask(height, width, kernel_size, dilation, device):
 
     # Share one mask across batches and heads. Compile CUDA mask construction
     # as well so PyTorch can fuse mask evaluation with block reduction.
-    build_mask = _compiled_create_block_mask if device.type == "cuda" else create_block_mask
+    build_mask = (
+        _compiled_create_block_mask if device.type == "cuda" else create_block_mask
+    )
     return build_mask(mask_mod, None, None, tokens, tokens, device=device)
 
 

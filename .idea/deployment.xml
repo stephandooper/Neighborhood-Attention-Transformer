@@ -10,10 +10,10 @@
           </mappings>
         </serverdata>
       </paths>
-      <paths name="stephandooper@dlc-flareon:2222 agent">
+      <paths name="stephandooper@dlc-slowpoke:2222 agent">
         <serverdata>
           <mappings>
-            <mapping local="$PROJECT_DIR$" web="/" />
+            <mapping deploy="/data/temporary/stephan/repositories/Neighborhood-Attention-Transformer" local="$PROJECT_DIR$" />
           </mappings>
         </serverdata>
       </paths>

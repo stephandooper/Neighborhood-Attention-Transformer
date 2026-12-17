@@ -68,7 +68,7 @@ python -m classification.train -c classification/configs/rope_mixed/nat_tiny.yml
 For two GPUs with W&B logging:
 
 ```bash
-torchrun --standalone --nproc-per-node=2 --module classification.train \
+torchrun --standalone --nproc-per-node=8 --module classification.train \
   -c classification/configs/rope_axial/nat_tiny.yml \
   --dataset parquet /data/imagenet/data/ \
   --log-wandb --project nat-imagenet
@@ -78,7 +78,7 @@ If standalone rendezvous hits a TCPStore hostname timeout in the same container,
 
 ```bash
 torchrun \
-  --nnodes=1 --nproc-per-node=2 \
+  --nnodes=1 --nproc-per-node=8 \
   --rdzv-backend=static --master-addr=127.0.0.1 --master-port=29517 \
   --module classification.train \
   -c classification/configs/rope_axial/nat_tiny.yml \
