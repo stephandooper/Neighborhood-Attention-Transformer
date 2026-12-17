@@ -44,6 +44,7 @@ from timm.scheduler import *
 from timm.utils import ApexScaler, NativeScaler
 
 import model.classifiers  # Register models with timm.
+from model.attention import ATTENTION_BACKENDS
 from .extras import get_gflops, get_mparams
 from .parquet_dataset import ParquetImageDataset
 
@@ -108,7 +109,7 @@ def get_args_parser(parents=[], read_config=False):
     parser.add_argument('--model', default='nat_tiny', type=str, metavar='MODEL',
                         help='Name of model to train (default: "nat_tiny"')
     parser.add_argument('--pos-encoding', choices=('rpb', 'rope_axial', 'rope_mixed'), default='rpb')
-    parser.add_argument('--attention-backend', choices=('flex', 'natten'), default='flex')
+    parser.add_argument('--attention-backend', choices=ATTENTION_BACKENDS, default='flex')
     parser.add_argument('--pretrained', action='store_true', default=False,
                         help='Start with pretrained version of specified network (if avail)')
     parser.add_argument('--initial-checkpoint', default='', type=str, metavar='PATH',
@@ -352,7 +353,7 @@ def _parse_args(read_config=False):
         with open(args_config.config, 'r') as f:
             cfg = yaml.safe_load(f)
             for key, choices in (('pos_encoding', ('rpb', 'rope_axial', 'rope_mixed')),
-                                 ('attention_backend', ('flex', 'natten'))):
+                                 ('attention_backend', ATTENTION_BACKENDS)):
                 if key in cfg and cfg[key] not in choices:
                     parser.error(f'Invalid {key} in config: {cfg[key]!r}')
             if 'compile' in cfg and not isinstance(cfg['compile'], bool):
@@ -378,7 +379,7 @@ def _parse_args(read_config=False):
     args.neighborhood_attention = args.model in supported
     if not args.neighborhood_attention and (args.pos_encoding != 'rpb' or args.attention_backend != 'flex'):
         parser.error('Selected position encoding/backend is supported only for NAT, DiNAT, and DiNAT-S neighborhood-attention classifiers')
-    if args.pos_encoding == 'rpb' and args.attention_backend == 'natten':
+    if args.pos_encoding == 'rpb' and args.attention_backend != 'flex':
         parser.error('RPB requires the flex attention backend')
     if args.compile and args.torchscript:
         parser.error('--compile cannot be combined with --torchscript')

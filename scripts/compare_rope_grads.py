@@ -45,7 +45,7 @@ def compare_mode(mode, sample, upstream, atol, rtol):
     options = dict(dim=64, num_heads=2, kernel_size=7, dilation=2, pos_encoding=mode)
     torch.manual_seed(0)
     flex = NeighborhoodAttention(**options, attention_backend="flex").cuda()
-    natten = NeighborhoodAttention(**options, attention_backend="natten").cuda()
+    natten = NeighborhoodAttention(**options, attention_backend="cutlass-fna").cuda()
     natten.load_state_dict(flex.state_dict(), strict=True)
     flex_results = forward_and_gradients(flex, sample, upstream)
     natten_results = forward_and_gradients(natten, sample, upstream)

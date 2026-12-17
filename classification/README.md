@@ -58,7 +58,7 @@ evaluating an existing checkpoint.
 
 ### RoPE training
 
-RoPE presets are available for NAT, DiNAT, DiNAT-S, and isotropic NAT/DiNAT. They use NATTEN and enable model compilation by default. Use `--attention-backend flex` or `--no-compile` to override these settings. RPB presets default to FlexAttention; whole-model compilation is opt-in with `--compile`. Global-attention ViT-RPB has RPB presets only. Compilation cannot be combined with `--torchscript`.
+RoPE presets are available for NAT, DiNAT, DiNAT-S, and isotropic NAT/DiNAT. They use the NATTEN `cutlass-fna` backend and enable model compilation by default. Available attention backends are `flex`, `cutlass-fna`, `hopper-fna`, `blackwell-fna`, and `natten-auto` (NATTEN automatic selection). RPB requires `flex`. In older configs, change `attention_backend: natten` to `attention_backend: cutlass-fna`. Use `--attention-backend flex` or `--no-compile` to override these settings. RPB presets default to FlexAttention; whole-model compilation is opt-in with `--compile`. Global-attention ViT-RPB has RPB presets only. Compilation cannot be combined with `--torchscript`.
 
 ```bash
 python -m classification.train -c classification/configs/rope_axial/nat_tiny.yml --dataset parquet /path/to/shards

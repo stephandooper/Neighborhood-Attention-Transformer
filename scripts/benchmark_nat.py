@@ -25,9 +25,9 @@ MODELS = (
 CONFIGURATIONS = (
     ("rpb", "flex"),
     ("rope_axial", "flex"),
-    ("rope_axial", "natten"),
+    ("rope_axial", "cutlass-fna"),
     ("rope_mixed", "flex"),
-    ("rope_mixed", "natten"),
+    ("rope_mixed", "cutlass-fna"),
 )
 COLUMNS = (
     ("model", "Model"), ("encoding", "Position"), ("backend", "Backend"),

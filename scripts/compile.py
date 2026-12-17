@@ -1,12 +1,25 @@
-from model.classifiers.nat import nat_tiny
+from model.classifiers.nat import nat_mini
+from model.attention import NATTEN_BACKENDS
 # NOTE: a modern NVIDIA GPU (H100, A100, or V100) is recommended for this tutorial in
 # order to reproduce the speedup numbers shown below and documented elsewhere.
+
+import argparse
 
 import torch
 import warnings
 import numpy as np
 train = True
 inference = False
+
+parser = argparse.ArgumentParser(description="Benchmark eager and compiled NAT.")
+parser.add_argument(
+    "--bf16", action="store_true", help="Use CUDA BF16 autocast for training and inference."
+)
+parser.add_argument(
+    "--natten-backend", choices=NATTEN_BACKENDS, default="cutlass-fna",
+    help="NATTEN kernel to benchmark (default: %(default)s).",
+)
+args = parser.parse_args()
 
 gpu_ok = False
 if torch.cuda.is_available():
@@ -38,7 +51,7 @@ def timed(fn):
 # batch size.
 def generate_data(b):
     return (
-        torch.randn(b, 3, 128,128).cuda(),
+        torch.randn(b, 3, 3520,3520).cuda(),
         torch.randint(1000, (b,)).cuda(),
     )
 
@@ -47,22 +60,22 @@ N_ITERS = 10
 
 
 def init_model():
-    return nat_tiny(
-    pretrained=False,
-    attention_backend="natten",
-    pos_encoding="rope_axial",  # Use "rope_mixed" for learned mixed RoPE.
-).cuda()
+    return nat_mini(
+        pretrained=False,
+        attention_backend=args.natten_backend,
+        pos_encoding="rope_axial",  # Use "rope_mixed" for learned mixed RoPE.
+    ).cuda()
 
 if inference:
     model = init_model()
 
     model_opt = init_model()
-    model_opt.compile(mode="default")
+    model_opt.compile(mode="reduce-overhead")
 
     eager_times = []
     for i in range(N_ITERS):
         inp = generate_data(16)[0]
-        with torch.no_grad():
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=args.bf16):
             _, eager_time = timed(lambda: model(inp))
         eager_times.append(eager_time)
         print(f"eager eval time {i}: {eager_time}")
@@ -72,7 +85,7 @@ if inference:
     compile_times = []
     for i in range(N_ITERS):
         inp = generate_data(16)[0]
-        with torch.no_grad():
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=args.bf16):
             _, compile_time = timed(lambda: model_opt(inp))
         compile_times.append(compile_time)
         print(f"compile eval time {i}: {compile_time}")
@@ -95,8 +108,9 @@ if train:
 
     def train(mod, data):
         opt.zero_grad(True)
-        pred = mod(data[0])
-        loss = torch.nn.CrossEntropyLoss()(pred, data[1])
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=args.bf16):
+            pred = mod(data[0])
+            loss = torch.nn.CrossEntropyLoss()(pred, data[1])
         loss.backward()
         opt.step()
 
@@ -114,7 +128,7 @@ if train:
 
     # Note that because we are compiling a regular Python function, we do not
     # call any .compile() method.
-    train_opt = torch.compile(train, mode="default", fullgraph=True)
+    train_opt = torch.compile(train, mode="default")
 
     compile_times = []
     for i in range(N_ITERS):

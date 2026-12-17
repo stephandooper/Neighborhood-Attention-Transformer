@@ -14,5 +14,5 @@ mixup_prob: 0.0
 img_size: 384
 crop_pct: 1.0
 pos_encoding: rope_axial
-attention_backend: natten
+attention_backend: cutlass-fna
 compile: true
